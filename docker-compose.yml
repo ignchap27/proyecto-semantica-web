@@ -21,6 +21,26 @@ services:
       # dentro de la red de compose Fuseki se llama `fuseki`, no localhost
       FUSEKI_URL: http://fuseki:3030
 
+  # API del recomendador (etapa 3): misma imagen que etl
+  api:
+    extends: etl
+    command: python scripts/api.py
+    ports:
+      - "8000:8000"
+
+  # chat del recomendador (etapa 3): Vite en http://localhost:5173, proxy de /api a `api`
+  web:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm install --no-audit --no-fund && npm run dev"
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./web:/app
+      - web_modules:/app/node_modules
+      # fixture de los tests: la captura real del stream
+      - ./docs:/docs:ro
+
   fuseki:
     # imagen solo amd64: en Apple Silicon corre emulada, mas lenta pero funciona
     image: stain/jena-fuseki:latest
@@ -37,3 +57,4 @@ services:
 volumes:
   work:
   fuseki:
+  web_modules:

@@ -227,3 +227,6 @@ data/processed/instances.ttl
 Neo4j-*.txt
 # descarga cruda de CritiqueBrainz (cache del paso 13)
 data/processed/critiquebrainz.json
+
+web/node_modules
+web/dist

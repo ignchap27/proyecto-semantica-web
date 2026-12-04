@@ -7,7 +7,7 @@
 # los pasos salen de scripts/, asi que un script nuevo aparece solo
 STEPS := $(shell ls scripts/[0-9][0-9]_*.py 2>/dev/null | sed 's|.*/\([0-9][0-9]\)_.*|\1|')
 
-.PHONY: all build check shell clean nuke fuseki fuseki-down recomendar $(STEPS)
+.PHONY: all build check shell clean nuke fuseki fuseki-down recomendar app app-down test-web $(STEPS)
 .NOTPARALLEL:   # los pasos dependen del anterior; nunca en paralelo
 
 all: $(STEPS)
@@ -31,6 +31,19 @@ fuseki:
 
 fuseki-down:
 	docker compose stop fuseki
+
+# recomendador: API en http://localhost:8000 y chat en http://localhost:5173 (etapa 3);
+# ~1 min hasta que la API arranca GDS
+app:
+	docker compose up -d --build api web
+	@docker compose logs -f api web
+
+app-down:
+	docker compose stop api web
+
+# tests del chat (vitest) dentro del contenedor; va antes de test-% para ganarle
+test-web:
+	@docker compose run --rm web sh -c "npm install --no-audit --no-fund && npm test"
 
 # Top-K en la terminal: make recomendar Q='artista:Radiohead genero:grunge'
 # sin Q corre los ejemplos de const.py y los guarda en docs/resultados

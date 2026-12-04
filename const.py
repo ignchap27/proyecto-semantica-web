@@ -111,3 +111,12 @@ PRIOR_M = 2               # reseñas "virtuales" con la media global en el ratin
 TOP_K = 10
 MAX_POR_ARTISTA = 2       # diversidad en el Top-K
 EJEMPLOS = [["artista:Radiohead"], ["genero:bossa nova"], ["artista:Nirvana", "artista:Pixies"]]
+# RAG (fase P)
+CHUNK_CHARS = 800        # ~6.5k fragmentos: caben en los ~12k nodos que deja libres Aura Free
+EMB_MODELO = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"  # pregunta en español, reseñas en ingles
+EMB_DIM = 384
+EMB_CACHE = "/data/fastembed"  # en el volumen: el modelo (220 MB) se baja una sola vez
+RAG_K = 6                # fragmentos que se le pasan al LLM
+LLM_MODELO = "claude-sonnet-5-5"
+LLM_ESFUERZO = "low"     # chat: el razonamiento pesado ya lo hizo el grafo
+API_PUERTO = 8000

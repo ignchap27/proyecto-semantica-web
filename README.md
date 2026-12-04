@@ -42,6 +42,8 @@ fácil equivocarse. Con el Makefile nadie tiene que escribir Docker a mano.
 | `make logs-00` | vuelve a mostrar los logs de un paso que ya corrió |
 | `make fuseki` / `make fuseki-down` | levanta / para el servidor SPARQL Fuseki (Etapa 2) |
 | `make recomendar` / `make test-recomendador` | pide recomendaciones / prueba el ranking (Etapa 3) |
+| `make app` / `make app-down` | levanta / para la API y el chat del recomendador (Etapa 3) |
+| `make test-web` | tests del chat (vitest, sin tocar la API) |
 | `make shell` | abre un bash dentro del contenedor, para mirar `/data` |
 | `make build` | construye la imagen de Docker (opcional: los demás comandos la construyen solos) |
 | `make clean` | borra los contenedores parados de este proyecto; **no borra datos** |
@@ -299,6 +301,45 @@ Cada recomendación trae su explicación: el camino más corto en el grafo desde
 parámetros están en `const.py`. Los 3 ejemplos quedan en
 `docs/resultados/recomendaciones_ejemplos.csv` y salen idénticos en cada corrida.
 
+```bash
+make build   # una vez: añade anthropic y fastembed a la imagen
+make 15      # parte las reseñas en fragmentos, los embebe y crea el índice vectorial (~3 min)
+make app     # levanta la API (http://localhost:8000) y el chat (http://localhost:5173); ~1 min hasta "API en ..."
+make app-down
+```
+
+`make 15` es el corpus del RAG (Retrieval-Augmented Generation: antes de que el modelo de
+lenguaje escriba, se le *recuperan* textos relevantes para que se apoye en ellos). Parte el
+texto de cada reseña en fragmentos de ~800 caracteres sin cortar frases (7.221 fragmentos),
+calcula su embedding (un vector de 384 números que resume el significado del texto) con un
+modelo multilingüe que corre local, y los guarda en Neo4j como
+`(:Resena)-[:TIENE_FRAGMENTO]->(:Fragmento)` con un índice vectorial. Al ser multilingüe,
+una pregunta en español encuentra reseñas escritas en inglés. El grafo queda en 195.096
+nodos.
+
+`make app` levanta también el chat en http://localhost:5173 (React + Vite, dentro de Docker; la
+primera vez instala sus dependencias). Escribes una preferencia ("me gusta Radiohead y algo de
+shoegaze") y ves, mientras ocurre, los 6 pasos del agente: cada uno se abre para enseñar sus datos
+(el Cypher, los candidatos con su PageRank, el ranking con sus tres componentes, las reseñas
+recuperadas). Después llega la respuesta, con las citas [R1] enlazadas a su reseña, y las
+tarjetas del Top-K con el camino en el grafo como una cadena de nodos. `make test-web` corre los
+tests del front con la captura real de `docs/resultados/ejemplo_sse.txt`.
+
+Para probar la API sin el front:
+
+```bash
+curl -N -X POST localhost:8000/api/chat -H 'Content-Type: application/json' \
+     -d '{"mensaje": "Me gusta Radiohead y algo de shoegaze", "k": 5}'
+```
+
+Responde un stream con los 6 pasos, cada uno con sus datos: (1) Claude Sonnet 5.5 pasa el
+mensaje a preferencias buscables; (2) se buscan en el grafo; (3) PageRank personalizado;
+(4) ranking; (5) se recuperan los fragmentos de reseñas sobre las recomendaciones o las
+semillas más parecidos al mensaje (si hay menos de 6, se completa con los más parecidos de
+todo el corpus, marcados como tales); (6) Claude explica el Top-K usando el camino en el
+grafo y citando las reseñas como [R1], [R2]… El orden del Top-K lo pone el sistema, no el
+modelo. Una petición tarda ~20 s.
+
 ## Borrar cosas
 
 `make clean` borra solo contenedores parados; los datos están en un volumen aparte y no
@@ -318,8 +359,8 @@ sobreviven siempre.
 .
 ├── Makefile                # los comandos de arriba
 ├── Dockerfile              # python:3.12-slim + curl, lbzip2, zstd
-├── docker-compose.yml      # servicios etl y fuseki, volúmenes `work` y `fuseki`
-├── requirements.txt        # duckdb, pandas, rapidfuzz, unidecode, rdflib, owlrl, neo4j
+├── docker-compose.yml      # servicios etl, api, web y fuseki, volúmenes `work` y `fuseki`
+├── requirements.txt        # duckdb, pandas, rapidfuzz, unidecode, rdflib, owlrl, neo4j, anthropic, fastembed
 ├── CLAUDE.md               # instrucciones para el agente (Etapas 1, 2 y 3)
 ├── const.py                # rutas, URLs, listas de tablas y base de las IRI
 ├── configuracion.py        # endpoints de Fuseki (Etapa 2) y credenciales de Aura/Claude desde .env (Etapa 3)
@@ -331,6 +372,7 @@ sobreviven siempre.
 │   ├── Informe_Etapa2_ichaparro.docx  # informe de la Etapa 2
 │   ├── modelo_conceptual.ttl          # el modelo de la Etapa 1, en RDFS
 │   └── resultados/                    # cqN.csv (Fuseki) y neo4j_*.csv (verificación en Neo4j)
+├── web/                    # chat en React + Vite (Etapa 3): src/ con el parser SSE, el estado y la UI
 ├── queries/                # cq1.rq … cq8.rq, el SPARQL de las CQ
 ├── notebooks/
 │   └── analisis_completitud.ipynb  # completitud de songs_final.csv, se corre local
@@ -350,7 +392,9 @@ sobreviven siempre.
     ├── 12_queries.py       # corre las CQ contra Fuseki
     ├── 13_critiquebrainz.py  # reseñas de CritiqueBrainz -> reviews.csv (Etapa 3)
     ├── 14_neo4j.py         # carga el grafo en Neo4j Aura y corre Louvain
+    ├── 15_rag.py           # fragmentos de reseñas + embeddings + índice vectorial
     ├── recomendador.py     # resolver + PageRank personalizado + ranking (make recomendar)
+    ├── api.py              # API del chat: los 6 pasos por SSE (make app)
     ├── test_match.py       # checks de la fase D, se corre dentro de make shell
     ├── test_export.py      # checks de la fase F, ídem
     └── test_recomendador.py  # checks del ranking (make test-recomendador)

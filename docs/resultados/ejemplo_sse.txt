@@ -1,0 +1,288 @@
+data: {"tipo": "paso", "paso": 1, "titulo": "Entender la preferencia", "estado": "en_curso", "detalle": "claude-sonnet-5-5 extrae artistas, canciones y géneros", "datos": {}}
+
+data: {"tipo": "paso", "paso": 1, "titulo": "Entender la preferencia", "estado": "listo", "detalle": "2 preferencias", "datos": {"preferencias": [{"tipo": "artista", "texto": "Radiohead"}, {"tipo": "genero", "texto": "shoegaze"}]}}
+
+data: {"tipo": "paso", "paso": 2, "titulo": "Buscar en el grafo", "estado": "en_curso", "detalle": "índice de texto de Neo4j sobre títulos y nombres", "datos": {}}
+
+data: {"tipo": "paso", "paso": 2, "titulo": "Buscar en el grafo", "estado": "listo", "detalle": "2 de 2 encontradas", "datos": {"semillas": [{"id": "4:b2d16731-1a1f-4a19-bab2-42646313d55a:342614", "tipo": "Artista", "nombre": "Radiohead", "artista": null, "score": 5.422823905944824, "preferencia": "artista:Radiohead"}, {"id": "4:b2d16731-1a1f-4a19-bab2-42646313d55a:320494", "tipo": "Genero", "nombre": "shoegaze", "artista": null, "score": 5.422823905944824, "preferencia": "genero:shoegaze"}], "cypher": "CALL db.index.fulltext.queryNodes('nombres', $texto) YIELD node, score\nWHERE $etiqueta IS NULL OR $etiqueta IN labels(node)\nOPTIONAL MATCH (node)-[:INTERPRETADA_POR]->(a)\nRETURN elementId(node) AS id, [l IN labels(node) WHERE l <> 'Recurso'][0] AS tipo,\n       coalesce(node.titulo, node.nombre, node.tituloLanzamiento) AS nombre, a.nombre AS artista, score\nORDER BY score DESC, nombre LIMIT 1"}}
+
+data: {"tipo": "paso", "paso": 3, "titulo": "Candidatos: PageRank personalizado", "estado": "en_curso", "detalle": "paseos aleatorios que salen de las semillas", "datos": {}}
+
+data: {"tipo": "paso", "paso": 3, "titulo": "Candidatos: PageRank personalizado", "estado": "listo", "detalle": "196 canciones candidatas", "datos": {"cypher": "MATCH (s) WHERE elementId(s) IN $ids\nWITH collect(s) AS semillas\nCALL gds.pageRank.stream('musica', {sourceNodes: semillas, dampingFactor: $d})\nYIELD nodeId, score\nWITH gds.util.asNode(nodeId) AS c, score WHERE c:Cancion AND score > 0 AND NOT elementId(c) IN $ids\nMATCH (c)-[:INTERPRETADA_POR]->(a:Artista)\nOPTIONAL MATCH (c)-[:CORRESPONDE_A]->(g:Grabacion)\nOPTIONAL MATCH (g)-[:PUBLICADA_EN]->(l:Lanzamiento)\nRETURN elementId(c) AS id, c.trackId AS track_id, c.titulo AS titulo, a.nombre AS artista,\n       l.tituloLanzamiento AS album, c.anio AS anio, c.comunidad AS comunidad, score AS ppr,\n       g.recordingMbid AS recording_mbid\nORDER BY ppr DESC, track_id LIMIT $n", "parametros": {"dampingFactor": 0.85, "n": 200}, "candidatos": [{"titulo": "Paranoid Android", "artista": "Radiohead", "ppr": 0.011828804185945872, "comunidad": 123088}, {"titulo": "Street Spirit (Fade Out)", "artista": "Radiohead", "ppr": 0.011245382376794986, "comunidad": 123088}, {"titulo": "The Bends", "artista": "Radiohead", "ppr": 0.011245382376794986, "comunidad": 123088}, {"titulo": "I Might Be Wrong (Live At Canal+ Studios_ Paris)", "artista": "Radiohead", "ppr": 0.011245382376794986, "comunidad": 123088}, {"titulo": "Like Spinning Plates", "artista": "Radiohead", "ppr": 0.011245382376794986, "comunidad": 123088}, {"titulo": "Airbag (Live In Berlin)", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "Pop Is Dead", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "15 Step", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "Pyramid Song (Live At Canal+ Studios_ Paris)", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "There There (First Demo)", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "Pyramid Song", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "The Trickster", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "Dollars & Cents (Live At Canal+ Studios_ Paris)", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "Pearly", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "The National Anthem (BBC Radio One Evening Session - 15/11/00)", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "Bishop's Robes", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "Inside My Head (Live)", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "There_ There", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "In Limbo", "artista": "Radiohead", "ppr": 0.011245132563318914, "comunidad": 123088}, {"titulo": "Trench", "artista": "Jonny Greenwood", "ppr": 0.0021001561412079795, "comunidad": 123088}, {"titulo": "Tehellet", "artista": "Jonny Greenwood", "ppr": 0.0021001561412079795, "comunidad": 123088}, {"titulo": "Moon Mall", "artista": "Jonny Greenwood", "ppr": 0.0021001561412079795, "comunidad": 123088}, {"titulo": "Eighty Eight", "artista": "Amusement Parks on Fire", "ppr": 0.001939738882808439, "comunidad": 90313}, {"titulo": "Cardboard Robot", "artista": "The Meeting Places", "ppr": 0.001939738882808439, "comunidad": 90313}, {"titulo": "Cymbal Rush (The Field Late Night Essen Und Trinken Remix)", "artista": "Thom Yorke", "ppr": 0.0017518617915196542, "comunidad": 116242}]}}
+
+data: {"tipo": "paso", "paso": 4, "titulo": "Ranking", "estado": "en_curso", "detalle": "0.6·ppr_norm + 0.25·pref_usuarios + 0.15·misma_comunidad", "datos": {}}
+
+data: {"tipo": "paso", "paso": 4, "titulo": "Ranking", "estado": "listo", "detalle": "Top-5", "datos": {"pesos": {"ppr_norm": 0.6, "pref_usuarios": 0.25, "misma_comunidad": 0.15}, "recomendaciones": [{"track_id": "TRCLVLC128F4252D94", "titulo": "Paranoid Android", "artista": "Radiohead", "album": "OK Computer", "anio": 1997, "score": 0.9725107449856735, "ppr_norm": 1.0, "pref_usuarios": 0.8900429799426939, "misma_comunidad": 1.0, "camino_txt": "Radiohead -INTERPRETADA_POR- Paranoid Android", "n_ratings": 2}, {"track_id": "TRARTEH128F423DBC1", "titulo": "15 Step", "artista": "Radiohead", "album": "In Rainbows", "anio": 2007, "score": 0.9627024735395592, "ppr_norm": 0.9744897959183674, "pref_usuarios": 0.9120343839541551, "misma_comunidad": 1.0, "camino_txt": "Radiohead -INTERPRETADA_POR- 15 Step", "n_ratings": 3}, {"track_id": "TRDKWBU128F146503C", "titulo": "Trench", "artista": "Jonny Greenwood", "album": "Bodysong", "anio": 2003, "score": 0.8868582246652246, "ppr_norm": 0.903061224489796, "pref_usuarios": 0.780085959885388, "misma_comunidad": 1.0, "camino_txt": "Radiohead -MIEMBRO_DE- Jonny Greenwood -INTERPRETADA_POR- Trench", "n_ratings": 0}, {"track_id": "TRKPZPY128F1465046", "titulo": "Tehellet", "artista": "Jonny Greenwood", "album": "Bodysong", "anio": 2003, "score": 0.8868582246652246, "ppr_norm": 0.903061224489796, "pref_usuarios": 0.780085959885388, "misma_comunidad": 1.0, "camino_txt": "Radiohead -MIEMBRO_DE- Jonny Greenwood -INTERPRETADA_POR- Tehellet", "n_ratings": 0}, {"track_id": "TRELQKE128F931072D", "titulo": "Eighty Eight", "artista": "Amusement Parks on Fire", "album": "Amusement Parks on Fire", "anio": 2005, "score": 0.8776745511958367, "ppr_norm": 0.8877551020408163, "pref_usuarios": 0.780085959885388, "misma_comunidad": 1.0, "camino_txt": "shoegaze -TIENE_GENERO- Amusement Parks on Fire -INTERPRETADA_POR- Eighty Eight", "n_ratings": 0}]}}
+
+data: {"tipo": "paso", "paso": 5, "titulo": "Recuperar reseñas", "estado": "en_curso", "detalle": "embeddings multilingües + índice vectorial", "datos": {}}
+
+data: {"tipo": "paso", "paso": 5, "titulo": "Recuperar reseñas", "estado": "listo", "detalle": "6 sobre las recomendaciones, 0 parecidas a la consulta", "datos": {"fragmentos": [{"id": "49cd2c17-0664-4477-94df-76b2eefc100b-1", "texto": "*In Rainbows* proves, once and for all that Radiohead still have the will and desire to not just weird us all out, but to make achingly, desperately beautiful music. Beginning with some of that familiar Warp-inspired glitchiness, opener, \"15 Step\"'s children's voices and odd-meter clapping is astoundingly uplifting. \"Bodysnatchers\" is the kind of crunchy guitar rock that we'd all given up hope that they'd ever record again and \"Weird Fishes/Arpeggi\" takes Johnny Greenwood's orchestral piece and turns it into a chiming thing of post-rock wonder. Already they've made you feel guilty for not donating more money for your download... Every song's nuances are exquisite, but problems do arise when you try to get inside the lyrics.", "similitud": 0.7416702508926392, "autor": "Chris Jones", "rating": null, "sobre_tipo": "release_group", "sobre": "In Rainbows", "para": "15 Step", "relacion": "sobre una recomendación", "etiqueta": "R1"}, {"id": "49cd2c17-0664-4477-94df-76b2eefc100b-0", "texto": "The good news: With *In Rainbows *Radiohead may well have created their own *Physical Graffiti*. Drawn from over 10 years of sketches, outtakes and live renditions that finally get nailed, it's a veritable summation of everything you love about them – from rhythmically challenging jazz funk prog to droning repetitive exhumations of the socio-political conscience (rock 'n' roll...phew). Of course it's ironic that the band has finally released what to many fans will be the true heir to *OK Computer *as what is ostensibly a freebie. Their new marketing and distribution model may be making a mockery of conventional business models, but it's also making a mockery of the critic's job too. How to sum up what is obviously a MAJOR work after just a morning's worth of plays?", "similitud": 0.6827269792556763, "autor": "Chris Jones", "rating": null, "sobre_tipo": "release_group", "sobre": "In Rainbows", "para": "15 Step", "relacion": "sobre una recomendación", "etiqueta": "R2"}, {"id": "cf882c85-e2fe-4be7-b098-b525e7445a13-0", "texto": "la mejor banda del mundo, los amo", "similitud": 0.6638065576553345, "autor": "xeitor", "rating": 5, "sobre_tipo": "artist", "sobre": "Radiohead", "para": "15 Step", "relacion": "sobre una recomendación", "etiqueta": "R3"}, {"id": "cf882c85-e2fe-4be7-b098-b525e7445a13-0", "texto": "la mejor banda del mundo, los amo", "similitud": 0.6638065576553345, "autor": "xeitor", "rating": 5, "sobre_tipo": "artist", "sobre": "Radiohead", "para": "Radiohead", "relacion": "sobre una recomendación", "etiqueta": "R4"}, {"id": "cf882c85-e2fe-4be7-b098-b525e7445a13-0", "texto": "la mejor banda del mundo, los amo", "similitud": 0.6638065576553345, "autor": "xeitor", "rating": 5, "sobre_tipo": "artist", "sobre": "Radiohead", "para": "Paranoid Android", "relacion": "sobre una recomendación", "etiqueta": "R5"}, {"id": "c508a8ec-1bd0-4f92-bcd8-581a2cd2e75f-0", "texto": "As an occasional admirer of this band, I've never quite got my head around the fact that *OK Computer *is considered by many (British) music fans to be one of the Greatest Albums of All Time. On its release, I listened to it just once and, unmoved, moved on. Ten years after its release, *OK Computer*'s slow-growing appeal has finally worked its magic. I still wouldn't rate it as a desert island disc, but it is undeniably a great album, well deserving of the 'classic rock' tag. Recorded during the dying days of Conservative rule in the UK, perhaps it was the despairing-yet-hopeful tone and the theme of alienation that captured the Zeitgeist of the time.", "similitud": 0.6598260402679443, "autor": "Jon Lusk", "rating": null, "sobre_tipo": "release_group", "sobre": "OK Computer", "para": "Paranoid Android", "relacion": "sobre una recomendación", "etiqueta": "R6"}]}}
+
+data: {"tipo": "paso", "paso": 6, "titulo": "Generar respuesta", "estado": "en_curso", "detalle": "claude-sonnet-5-5", "datos": {}}
+
+data: {"tipo": "token", "texto": "Aquí t"}
+
+data: {"tipo": "token", "texto": "ienes c"}
+
+data: {"tipo": "token", "texto": "in"}
+
+data: {"tipo": "token", "texto": "co tem"}
+
+data: {"tipo": "token", "texto": "as que con"}
+
+data: {"tipo": "token", "texto": "ectan con tu g"}
+
+data: {"tipo": "token", "texto": "usto por Radiohead"}
+
+data: {"tipo": "token", "texto": " y el shoega"}
+
+data: {"tipo": "token", "texto": "ze:\n\n1. **Pa"}
+
+data: {"tipo": "token", "texto": "ranoid Android — Rad"}
+
+data: {"tipo": "token", "texto": "iohead**"}
+
+data: {"tipo": "token", "texto": ": s"}
+
+data: {"tipo": "token", "texto": "ale porque"}
+
+data: {"tipo": "token", "texto": " Radiohead,"}
+
+data: {"tipo": "token", "texto": " tu artista sem"}
+
+data: {"tipo": "token", "texto": "illa, es"}
+
+data: {"tipo": "token", "texto": " qu"}
+
+data: {"tipo": "token", "texto": "ien la interpreta."}
+
+data: {"tipo": "token", "texto": " Sobre su"}
+
+data: {"tipo": "token", "texto": " álbum, una reseña"}
+
+data: {"tipo": "token", "texto": " com"}
+
+data: {"tipo": "token", "texto": "enta que *"}
+
+data: {"tipo": "token", "texto": "OK Computer* es"}
+
+data: {"tipo": "token", "texto": " \""}
+
+data: {"tipo": "token", "texto": "und"}
+
+data: {"tipo": "token", "texto": "eniably"}
+
+data: {"tipo": "token", "texto": " a great album\", de"}
+
+data: {"tipo": "token", "texto": " cr"}
+
+data: {"tipo": "token", "texto": "ecim"}
+
+data: {"tipo": "token", "texto": "iento lento, con"}
+
+data: {"tipo": "token", "texto": " un"}
+
+data: {"tipo": "token", "texto": " tono ent"}
+
+data: {"tipo": "token", "texto": "re desesperado"}
+
+data: {"tipo": "token", "texto": " y es"}
+
+data: {"tipo": "token", "texto": "peranzador y"}
+
+data: {"tipo": "token", "texto": " el"}
+
+data: {"tipo": "token", "texto": " tema de la alienación ["}
+
+data: {"tipo": "token", "texto": "R6]. Otra re"}
+
+data: {"tipo": "token", "texto": "seña es"}
+
+data: {"tipo": "token", "texto": " un"}
+
+data: {"tipo": "token", "texto": " el"}
+
+data: {"tipo": "token", "texto": "ogio general"}
+
+data: {"tipo": "token", "texto": " a"}
+
+data: {"tipo": "token", "texto": " la"}
+
+data: {"tipo": "token", "texto": " banda "}
+
+data: {"tipo": "token", "texto": "(\"la mejor banda del"}
+
+data: {"tipo": "token", "texto": " mundo\") [R5]."}
+
+data: {"tipo": "token", "texto": "\n\n2. **15 Step"}
+
+data: {"tipo": "token", "texto": " — Radiohead**:"}
+
+data: {"tipo": "token", "texto": " también es"}
+
+data: {"tipo": "token", "texto": " de Radiohead."}
+
+data: {"tipo": "token", "texto": " Sobre *In Rain"}
+
+data: {"tipo": "token", "texto": "bows*, una reseña"}
+
+data: {"tipo": "token", "texto": " dest"}
+
+data: {"tipo": "token", "texto": "aca que"}
+
+data: {"tipo": "token", "texto": " ab"}
+
+data: {"tipo": "token", "texto": "re con glitch"}
+
+data: {"tipo": "token", "texto": " al"}
+
+data: {"tipo": "token", "texto": " estilo Warp, vo"}
+
+data: {"tipo": "token", "texto": "ces inf"}
+
+data: {"tipo": "token", "texto": "antiles y pal"}
+
+data: {"tipo": "token", "texto": "mas en comp"}
+
+data: {"tipo": "token", "texto": "ás ir"}
+
+data: {"tipo": "token", "texto": "regular, lo que le par"}
+
+data: {"tipo": "token", "texto": "ece \"astoundingly u"}
+
+data: {"tipo": "token", "texto": "plifting\" [R1"}
+
+data: {"tipo": "token", "texto": "]. Ot"}
+
+data: {"tipo": "token", "texto": "ra l"}
+
+data: {"tipo": "token", "texto": "o considera una"}
+
+data: {"tipo": "token", "texto": " obra M"}
+
+data: {"tipo": "token", "texto": "AY"}
+
+data: {"tipo": "token", "texto": "OR y pos"}
+
+data: {"tipo": "token", "texto": "ible heredera"}
+
+data: {"tipo": "token", "texto": " de *OK Computer*"}
+
+data: {"tipo": "token", "texto": " [R2].\n\n3. **"}
+
+data: {"tipo": "token", "texto": "Trench — Jonny"}
+
+data: {"tipo": "token", "texto": " Greenwood**:"}
+
+data: {"tipo": "token", "texto": " Rad"}
+
+data: {"tipo": "token", "texto": "iohead t"}
+
+data: {"tipo": "token", "texto": "iene como"}
+
+data: {"tipo": "token", "texto": " miembro a Jonny"}
+
+data: {"tipo": "token", "texto": " Greenwood, que inter"}
+
+data: {"tipo": "token", "texto": "preta este tema de"}
+
+data: {"tipo": "token", "texto": " *"}
+
+data: {"tipo": "token", "texto": "Bodysong*"}
+
+data: {"tipo": "token", "texto": " (2003). No h"}
+
+data: {"tipo": "token", "texto": "ay reseñas s"}
+
+data: {"tipo": "token", "texto": "obre él"}
+
+data: {"tipo": "token", "texto": ".\n\n4. **Teh"}
+
+data: {"tipo": "token", "texto": "ellet — Jonny"}
+
+data: {"tipo": "token", "texto": " Greenwood**: s"}
+
+data: {"tipo": "token", "texto": "ig"}
+
+data: {"tipo": "token", "texto": "ue el mismo camino,"}
+
+data: {"tipo": "token", "texto": " Radiohead →"}
+
+data: {"tipo": "token", "texto": " miembro"}
+
+data: {"tipo": "token", "texto": " Jonny Greenwood"}
+
+data: {"tipo": "token", "texto": " → *"}
+
+data: {"tipo": "token", "texto": "B"}
+
+data: {"tipo": "token", "texto": "odysong*"}
+
+data: {"tipo": "token", "texto": ". T"}
+
+data: {"tipo": "token", "texto": "ampoco h"}
+
+data: {"tipo": "token", "texto": "ay reseñas."}
+
+data: {"tipo": "token", "texto": "\n\n5. **Eighty"}
+
+data: {"tipo": "token", "texto": " Eight — Amusement"}
+
+data: {"tipo": "token", "texto": " Parks on Fire**"}
+
+data: {"tipo": "token", "texto": ": a"}
+
+data: {"tipo": "token", "texto": "quí ent"}
+
+data: {"tipo": "token", "texto": "ra t"}
+
+data: {"tipo": "token", "texto": "u sem"}
+
+data: {"tipo": "token", "texto": "illa de shoegaze"}
+
+data: {"tipo": "token", "texto": ", ya que el artista t"}
+
+data: {"tipo": "token", "texto": "iene "}
+
+data: {"tipo": "token", "texto": "ese género en"}
+
+data: {"tipo": "token", "texto": " el grafo. Es del"}
+
+data: {"tipo": "token", "texto": " dis"}
+
+data: {"tipo": "token", "texto": "co hom"}
+
+data: {"tipo": "token", "texto": "ónimo de"}
+
+data: {"tipo": "token", "texto": " 2005 "}
+
+data: {"tipo": "token", "texto": "y no hay reseñas"}
+
+data: {"tipo": "token", "texto": " sobre él.\n\nN"}
+
+data: {"tipo": "token", "texto": "ota: las reseñas ["}
+
+data: {"tipo": "token", "texto": "R3] y [R4]"}
+
+data: {"tipo": "token", "texto": " son de la"}
+
+data: {"tipo": "token", "texto": " misma pers"}
+
+data: {"tipo": "token", "texto": "ona y"}
+
+data: {"tipo": "token", "texto": " elogian a"}
+
+data: {"tipo": "token", "texto": " Radiohead en general,"}
+
+data: {"tipo": "token", "texto": " sin añ"}
+
+data: {"tipo": "token", "texto": "adir datos s"}
+
+data: {"tipo": "token", "texto": "obre est"}
+
+data: {"tipo": "token", "texto": "as canciones."}
+
+data: {"tipo": "paso", "paso": 6, "titulo": "Generar respuesta", "estado": "listo", "detalle": "2685 tokens de entrada, 608 de salida", "datos": {}}
+
+data: {"tipo": "fin", "recomendaciones": [{"track_id": "TRCLVLC128F4252D94", "titulo": "Paranoid Android", "artista": "Radiohead", "album": "OK Computer", "anio": 1997, "score": 0.9725107449856735, "ppr_norm": 1.0, "pref_usuarios": 0.8900429799426939, "misma_comunidad": 1.0, "camino_txt": "Radiohead -INTERPRETADA_POR- Paranoid Android", "n_ratings": 2}, {"track_id": "TRARTEH128F423DBC1", "titulo": "15 Step", "artista": "Radiohead", "album": "In Rainbows", "anio": 2007, "score": 0.9627024735395592, "ppr_norm": 0.9744897959183674, "pref_usuarios": 0.9120343839541551, "misma_comunidad": 1.0, "camino_txt": "Radiohead -INTERPRETADA_POR- 15 Step", "n_ratings": 3}, {"track_id": "TRDKWBU128F146503C", "titulo": "Trench", "artista": "Jonny Greenwood", "album": "Bodysong", "anio": 2003, "score": 0.8868582246652246, "ppr_norm": 0.903061224489796, "pref_usuarios": 0.780085959885388, "misma_comunidad": 1.0, "camino_txt": "Radiohead -MIEMBRO_DE- Jonny Greenwood -INTERPRETADA_POR- Trench", "n_ratings": 0}, {"track_id": "TRKPZPY128F1465046", "titulo": "Tehellet", "artista": "Jonny Greenwood", "album": "Bodysong", "anio": 2003, "score": 0.8868582246652246, "ppr_norm": 0.903061224489796, "pref_usuarios": 0.780085959885388, "misma_comunidad": 1.0, "camino_txt": "Radiohead -MIEMBRO_DE- Jonny Greenwood -INTERPRETADA_POR- Tehellet", "n_ratings": 0}, {"track_id": "TRELQKE128F931072D", "titulo": "Eighty Eight", "artista": "Amusement Parks on Fire", "album": "Amusement Parks on Fire", "anio": 2005, "score": 0.8776745511958367, "ppr_norm": 0.8877551020408163, "pref_usuarios": 0.780085959885388, "misma_comunidad": 1.0, "camino_txt": "shoegaze -TIENE_GENERO- Amusement Parks on Fire -INTERPRETADA_POR- Eighty Eight", "n_ratings": 0}]}
+
