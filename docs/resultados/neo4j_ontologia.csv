@@ -1,0 +1,14 @@
+clase,superclase
+Artista,
+Cancion,
+Coro,Grupo
+FeaturesAcusticas,
+Genero,
+Grabacion,
+GrabacionAnalizada,Grabacion
+Grupo,Artista
+Lanzamiento,
+Orquesta,Grupo
+Persona,Artista
+Personaje,Artista
+Sello,

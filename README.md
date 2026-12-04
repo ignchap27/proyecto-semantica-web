@@ -1,4 +1,4 @@
-# Proyecto de Semántica Web — Etapas 1 y 2
+# Proyecto de Semántica Web — Etapas 1, 2 y 3
 
 Ignacio Chaparro
 
@@ -41,6 +41,7 @@ fácil equivocarse. Con el Makefile nadie tiene que escribir Docker a mano.
 | `make all` | corre todos los pasos que existan, en orden |
 | `make logs-00` | vuelve a mostrar los logs de un paso que ya corrió |
 | `make fuseki` / `make fuseki-down` | levanta / para el servidor SPARQL Fuseki (Etapa 2) |
+| `make recomendar` / `make test-recomendador` | pide recomendaciones / prueba el ranking (Etapa 3) |
 | `make shell` | abre un bash dentro del contenedor, para mirar `/data` |
 | `make build` | construye la imagen de Docker (opcional: los demás comandos la construyen solos) |
 | `make clean` | borra los contenedores parados de este proyecto; **no borra datos** |
@@ -216,6 +217,88 @@ make 12           # corre queries/cqN.rq y guarda docs/resultados/cqN.csv
 make fuseki-down  # para Fuseki
 ```
 
+## Etapa 3: recomendador sobre el grafo
+
+Carga el grafo en Neo4j Aura, le cuelga reseñas de usuarios de CritiqueBrainz y recomienda
+canciones combinando algoritmos de grafos, las reseñas y un LLM.
+
+Antes de nada, crea un archivo `.env` en la raíz (no se sube al repo) con las credenciales
+de tu instancia de Aura y tu clave de Claude:
+
+```
+NEO4J_URI=neo4j+s://xxxx.databases.neo4j.io
+NEO4J_USERNAME=...
+NEO4J_PASSWORD=...
+NEO4J_DATABASE=...
+ANTHROPIC_API_KEY=...
+```
+
+```bash
+make 13   # baja las reseñas de CritiqueBrainz y las cruza con el grafo -> reviews.csv (~10 min)
+```
+
+`make 13` baja todas las reseñas de canciones (recording), álbumes (release_group) y
+artistas por la API pública, y se queda con las que apuntan a algo de nuestro grafo,
+comparando el MBID (el identificador de MusicBrainz) tal cual. Al final imprime la
+cobertura: 2.404 reseñas cruzan (7 de canciones, 2.340 de álbumes, 57 de artistas), de
+418 usuarios, y cubren 4.024 canciones (4 %). La descarga cruda queda en
+`data/processed/critiquebrainz.json`; si existe, el paso no vuelve a descargar.
+
+```bash
+make build   # una vez: añade el driver de neo4j a la imagen
+make 14      # vacía Aura y carga ontología + instancias + reseñas, y corre Louvain (~5 min)
+```
+
+`make 14` lee `ontology.ttl` e `instances.ttl.gz` y los sube a Neo4j con el driver de
+Python (Aura no trae el plugin n10s para importar RDF). Cada clase de la ontología es una
+etiqueta (un `Grupo` también lleva `Artista`), las propiedades de datos son propiedades del
+nodo y las de objeto son relaciones (`interpretadaPor` → `INTERPRETADA_POR`). La ontología
+también queda como nodos `Clase` y `Propiedad`, para poder consultarla.
+
+La versión gratis de Aura admite 200.000 nodos y el grafo completo tiene ~322.000, así que
+se recorta: las features acústicas pasan a ser propiedades de la grabación, los sellos no
+entran, y de las canciones con grabación se cargan 61.335 de 80.719, primero las que tienen
+reseña y las de artistas con género. Queda en 187.875 nodos y 224.169 relaciones. Las
+reseñas cuelgan así: `(:Usuario)-[:ESCRIBIO]->(:Resena)-[:SOBRE]->(grabación, lanzamiento o artista)`.
+
+Al final corre Louvain, un algoritmo que agrupa nodos muy conectados entre sí en
+"comunidades", y guarda la comunidad de cada nodo en la propiedad `comunidad`. En Aura,
+los algoritmos corren en una sesión aparte que tarda ~1 min en arrancar. Las consultas de
+verificación quedan en `docs/resultados/neo4j_*.csv` (conteos, ontología, canción → artista
+→ género, miembros de grupos, reseñas y comunidades).
+
+```bash
+make recomendar Q='artista:Radiohead genero:grunge'   # Top-K en la terminal (~30 s la primera vez)
+make recomendar                                       # corre los 3 ejemplos de const.py y los guarda
+make test-recomendador                                # checks del ranking, sin tocar Neo4j
+```
+
+Cada preferencia puede ser `artista:`, `genero:`, `cancion:`, `album:` o texto libre. El
+recomendador hace tres cosas:
+
+1. **Resolver.** Busca cada preferencia en el índice de texto de Neo4j y se queda con el
+   nodo que mejor encaja (la "semilla").
+2. **Candidatos con PageRank personalizado.** PageRank mide qué tan importante es un nodo
+   según quién apunta a él; la versión personalizada lo mide *desde las semillas*: simula
+   paseos aleatorios que salen de la semilla y vuelven a ella el 15 % de las veces, así que
+   puntúa más a lo que está cerca por muchos caminos (mismo artista, miembros del grupo,
+   géneros compartidos, mismo álbum). Se quedan las 200 canciones con más puntaje.
+3. **Ranking.** `score = 0,6·grafo + 0,25·usuarios + 0,15·comunidad`:
+   - *grafo*: el puesto de la canción en PageRank, pasado a 0–1 (por puesto y no por valor,
+     porque las canciones de la propia semilla se llevan casi todo el puntaje);
+   - *usuarios*: rating medio de las reseñas sobre su grabación, álbum o artista, tirado
+     hacia la media global cuando hay pocas (2 reseñas "virtuales");
+   - *comunidad*: 1 si cae en la misma comunidad de Louvain que alguna semilla.
+
+   El grafo pesa más porque el enunciado pide no depender de popularidad y las reseñas
+   solo cubren el 4 % de las canciones. Como máximo salen 2 canciones por artista; si no,
+   pedir un artista devolvería solo sus canciones.
+
+Cada recomendación trae su explicación: el camino más corto en el grafo desde la semilla
+(p. ej. `Radiohead -MIEMBRO_DE- Jonny Greenwood -INTERPRETADA_POR- Trench`). Los pesos y
+parámetros están en `const.py`. Los 3 ejemplos quedan en
+`docs/resultados/recomendaciones_ejemplos.csv` y salen idénticos en cada corrida.
+
 ## Borrar cosas
 
 `make clean` borra solo contenedores parados; los datos están en un volumen aparte y no
@@ -236,18 +319,18 @@ sobreviven siempre.
 ├── Makefile                # los comandos de arriba
 ├── Dockerfile              # python:3.12-slim + curl, lbzip2, zstd
 ├── docker-compose.yml      # servicios etl y fuseki, volúmenes `work` y `fuseki`
-├── requirements.txt        # duckdb, pandas, rapidfuzz, unidecode, rdflib, owlrl
-├── CLAUDE.md               # instrucciones para el agente (Etapas 1 y 2)
+├── requirements.txt        # duckdb, pandas, rapidfuzz, unidecode, rdflib, owlrl, neo4j
+├── CLAUDE.md               # instrucciones para el agente (Etapas 1, 2 y 3)
 ├── const.py                # rutas, URLs, listas de tablas y base de las IRI
-├── configuracion.py        # dataset y endpoints de Fuseki (Etapa 2)
+├── configuracion.py        # endpoints de Fuseki (Etapa 2) y credenciales de Aura/Claude desde .env (Etapa 3)
 ├── data/
 │   ├── grupo_5.csv         # entrada (no se toca)
-│   └── processed/          # CSVs finales, ontology.ttl e instances.ttl
+│   └── processed/          # CSVs finales, ontology.ttl, instances.ttl y reviews.csv
 ├── docs/
 │   ├── Informe_ichaparro.docx         # informe de la Etapa 1
 │   ├── Informe_Etapa2_ichaparro.docx  # informe de la Etapa 2
 │   ├── modelo_conceptual.ttl          # el modelo de la Etapa 1, en RDFS
-│   └── resultados/                    # resultado real de cada CQ en Fuseki (cqN.csv)
+│   └── resultados/                    # cqN.csv (Fuseki) y neo4j_*.csv (verificación en Neo4j)
 ├── queries/                # cq1.rq … cq8.rq, el SPARQL de las CQ
 ├── notebooks/
 │   └── analisis_completitud.ipynb  # completitud de songs_final.csv, se corre local
@@ -265,6 +348,10 @@ sobreviven siempre.
     ├── 10_validate.py      # parseo, conteos y razonador
     ├── 11_load.py          # carga en Fuseki
     ├── 12_queries.py       # corre las CQ contra Fuseki
+    ├── 13_critiquebrainz.py  # reseñas de CritiqueBrainz -> reviews.csv (Etapa 3)
+    ├── 14_neo4j.py         # carga el grafo en Neo4j Aura y corre Louvain
+    ├── recomendador.py     # resolver + PageRank personalizado + ranking (make recomendar)
     ├── test_match.py       # checks de la fase D, se corre dentro de make shell
-    └── test_export.py      # checks de la fase F, ídem
+    ├── test_export.py      # checks de la fase F, ídem
+    └── test_recomendador.py  # checks del ranking (make test-recomendador)
 ```

@@ -7,7 +7,7 @@
 # los pasos salen de scripts/, asi que un script nuevo aparece solo
 STEPS := $(shell ls scripts/[0-9][0-9]_*.py 2>/dev/null | sed 's|.*/\([0-9][0-9]\)_.*|\1|')
 
-.PHONY: all build check shell clean nuke fuseki fuseki-down $(STEPS)
+.PHONY: all build check shell clean nuke fuseki fuseki-down recomendar $(STEPS)
 .NOTPARALLEL:   # los pasos dependen del anterior; nunca en paralelo
 
 all: $(STEPS)
@@ -31,6 +31,14 @@ fuseki:
 
 fuseki-down:
 	docker compose stop fuseki
+
+# Top-K en la terminal: make recomendar Q='artista:Radiohead genero:grunge'
+# sin Q corre los ejemplos de const.py y los guarda en docs/resultados
+recomendar:
+	@docker compose run --rm etl python scripts/recomendador.py $(Q)
+
+test-%:
+	@docker compose run --rm etl python scripts/test_$*.py
 
 logs-%:
 	@docker logs -f etl_$*

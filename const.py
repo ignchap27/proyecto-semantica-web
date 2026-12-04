@@ -97,3 +97,17 @@ BASE = "http://semantica-web.misis/grupo5/"  # IRI de las instancias: BASE + "ca
 ONT = BASE + "modelo#"                        # vocabulario (mismo sem: de la etapa 1)
 RDF_DIR = PROCESSED                           # ontology.ttl e instances.ttl
 MUESTRA_RAZONADOR = 1000                      # canciones que se pasan por owlrl en la fase J
+
+# --- etapa 3: recomendador (fases M-R) ---
+CB_API = "https://critiquebrainz.org/ws/1"
+CB_TIPOS = ["recording", "release_group", "artist"]  # reseñas que se pueden colgar del grafo
+NEO4J_MAX_NODOS = 185_000  # Aura Free admite 200k; el resto queda para usuarios, reseñas y fragmentos
+GDS_MEMORIA = "2GB"         # memoria de la sesion de GDS; el maximo de Aura Free
+# ranking (fase O): el grafo manda; las reseñas son escasas (4 % de las canciones) y pesan menos
+PESOS = {"ppr_norm": 0.6, "pref_usuarios": 0.25, "misma_comunidad": 0.15}
+PPR_DAMPING = 0.85        # el valor estandar de PageRank: 15 % de vuelta a las semillas en cada paso
+N_CANDIDATOS = 200        # canciones que salen de PageRank antes de ordenar
+PRIOR_M = 2               # reseñas "virtuales" con la media global en el rating bayesiano
+TOP_K = 10
+MAX_POR_ARTISTA = 2       # diversidad en el Top-K
+EJEMPLOS = [["artista:Radiohead"], ["genero:bossa nova"], ["artista:Nirvana", "artista:Pixies"]]
