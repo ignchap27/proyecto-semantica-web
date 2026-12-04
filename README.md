@@ -2,6 +2,101 @@
 
 Ignacio Chaparro
 
+## El resultado final
+
+Un chat que recomienda canciones. Le escribes lo que te gusta ("me gusta Radiohead y algo
+de shoegaze", "música triste para estudiar") y te devuelve una lista ordenada de canciones
+con una explicación de por qué sale cada una.
+
+**Video de la demo:** [pon aquí el link del video](https://)
+
+Por debajo usa todo lo que se construyó en el proyecto:
+
+- **Etapa 1:** 100.000 canciones del Million Song Dataset cruzadas con MusicBrainz y
+  AcousticBrainz (artistas, discos, géneros, miembros de grupos, features de audio).
+- **Etapa 2:** esos datos convertidos en una ontología (`ontology.ttl`) y sus instancias
+  (`instances.ttl`).
+- **Etapa 3:** el grafo cargado en Neo4j Aura, con reseñas de usuarios de CritiqueBrainz.
+  Para cada mensaje, un modelo de lenguaje (Claude Sonnet 5.5) entiende qué artistas,
+  canciones o géneros pides, PageRank personalizado busca en el grafo las canciones más
+  cercanas, un ranking las ordena mezclando el grafo, las notas de las reseñas y las
+  comunidades de Louvain, y al final el modelo explica el resultado citando reseñas reales.
+
+En el chat se ve cada uno de esos pasos mientras pasa: qué entendió, qué encontró en el
+grafo, los candidatos, el puntaje de cada uno y las reseñas que usó. Cada recomendación
+trae el camino en el grafo que la justifica, por ejemplo
+`Radiohead → MIEMBRO_DE → Jonny Greenwood → INTERPRETADA_POR → Trench`.
+
+## Cómo probar la app
+
+Necesitas **Docker y `make`**, nada más. En tu máquina no se instala nada.
+
+**1. Crea un archivo `.env`** en la raíz del repo (no se sube a GitHub) con los datos de tu
+instancia de Neo4j Aura y tu clave de la API de Claude:
+
+```
+NEO4J_URI=neo4j+s://xxxx.databases.neo4j.io
+NEO4J_USERNAME=...
+NEO4J_PASSWORD=...
+NEO4J_DATABASE=...
+ANTHROPIC_API_KEY=...
+```
+
+Una instancia gratis de Aura sirve. Los datos de Aura salen del archivo que te da la consola
+al crearla.
+
+**2. Carga el grafo en tu Aura** (solo la primera vez, ~20 min en total):
+
+```bash
+make build   # construye la imagen de Docker
+make 13      # baja las reseñas de CritiqueBrainz (~10 min)
+make 14      # carga el grafo en Aura y corre Louvain (~5 min)
+make 15      # prepara las reseñas para el RAG (~3 min)
+```
+
+No hace falta correr los pasos 00 a 12: sus resultados ya vienen en el repo, en
+`data/processed/`.
+
+**3. Levanta la app:**
+
+```bash
+make app
+```
+
+Espera a que el log diga `API en http://localhost:8000/api/chat` (~1 min) y abre
+**http://localhost:5173**. Prueba con uno de los ejemplos que aparecen en pantalla o
+escribe lo que quieras. Cada respuesta tarda unos 20 segundos. Para pararla:
+`make app-down`.
+
+## Qué hace cada paso de `make`
+
+| Comando | Qué hace | Tarda |
+|---|---|---|
+| `make 00` | descarga los dumps de MusicBrainz y AcousticBrainz (11 GB) y verifica checksums | ~40 min |
+| `make 01` | extrae las 34 tablas que usamos | ~14 min |
+| `make 02` | saca los nombres de columna del DDL oficial de MusicBrainz | segundos |
+| `make 03` | carga las tablas en una base DuckDB | ~16 min |
+| `make 04` | cruza cada canción con su grabación de MusicBrainz | ~1 min |
+| `make 05` | artistas, discos, sellos, tags y URLs desde MusicBrainz | ~15 s |
+| `make 06` | features de audio desde AcousticBrainz | ~4 min |
+| `make 07` | une todo en `songs_final.csv` | ~2 s |
+| `make 08` | genera la ontología (`ontology.ttl`) | segundos |
+| `make 09` | genera las instancias (`instances.ttl`) | ~1 min |
+| `make 10` | valida la ontología con un razonador | ~3 min |
+| `make 11` | carga ontología e instancias en Fuseki (pide `make fuseki` antes) | ~1,5 min |
+| `make 12` | corre las consultas SPARQL de la Etapa 2 | segundos |
+| `make 13` | baja las reseñas de CritiqueBrainz y las cruza con el grafo | ~10 min |
+| `make 14` | carga el grafo en Neo4j Aura y corre Louvain | ~5 min |
+| `make 15` | parte las reseñas en fragmentos y crea el índice vectorial del RAG | ~3 min |
+| `make app` | levanta la API y el chat | ~1 min |
+| `make recomendar Q='artista:Radiohead'` | pide recomendaciones desde la terminal, sin chat | ~30 s |
+| `make test-recomendador` / `make test-web` | tests del ranking y del chat | segundos |
+
+Los pasos 00 a 12 son las Etapas 1 y 2 y necesitan ~45 GB de disco. Más abajo está el
+detalle de cada uno.
+
+## Cómo empezó: la Etapa 1
+
 Nos dieron `data/grupo_5.csv`: 100.000 canciones del Million Song Dataset con 7 columnas
 (id, título, artista, álbum, año, duración y el MBID del artista). La tarea es
 enriquecerlas con fuentes externas, cruzando cada canción con las entidades reales de esas
@@ -370,6 +465,7 @@ sobreviven siempre.
 ├── docs/
 │   ├── Informe_ichaparro.docx         # informe de la Etapa 1
 │   ├── Informe_Etapa2_ichaparro.docx  # informe de la Etapa 2
+│   ├── Informe_Etapa3_ichaparro.docx  # informe de la Etapa 3
 │   ├── modelo_conceptual.ttl          # el modelo de la Etapa 1, en RDFS
 │   └── resultados/                    # cqN.csv (Fuseki) y neo4j_*.csv (verificación en Neo4j)
 ├── web/                    # chat en React + Vite (Etapa 3): src/ con el parser SSE, el estado y la UI
