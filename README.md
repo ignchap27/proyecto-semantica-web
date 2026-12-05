@@ -8,7 +8,7 @@ Un chat que recomienda canciones. Le escribes lo que te gusta ("me gusta Radiohe
 de shoegaze", "música triste para estudiar") y te devuelve una lista ordenada de canciones
 con una explicación de por qué sale cada una.
 
-**Video de la demo:** [pon aquí el link del video](https://)
+**Video de la demo:** [link](https://youtu.be/guRc1AFetC0)
 
 Por debajo usa todo lo que se construyó en el proyecto:
 
